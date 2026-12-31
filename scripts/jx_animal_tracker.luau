@@ -25,7 +25,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ]=]
-local BOX=0x5587611d
 local names,family,special={},{},{}
 local function animal(id,base,name,rare)
     names[id],family[id],special[id]=name,base,rare
@@ -336,7 +335,7 @@ local function scan(p)
                     table.insert(dim,{x=x,y=y})
                     continue
                 end
-                local rank=if special[id] then 3 elseif id==BOX then 2 elseif family[id]=="turtle" then 1 else 0
+                local rank=if special[id] then 1 else 0
                 table.insert(list,{handle=h,x=x,y=y,d=dist,id=id,rank=rank,name=names[id] or "Wildlife"})
             end
         end
@@ -450,8 +449,8 @@ local function hud()
     for _,v in ipairs(points) do
         local dx,dy=v.x-px,v.y-py
         local x,y=(dx*co+dy*si)*110/RANGE,(dx*si-dy*co)*110/RANGE
-        local c=if v.rank==3 then rare elseif v.rank>0 then amber else green
-        local r=if v.rank>0 then 4.5 else 3.2
+        local c=if v.rank>0 then rare elseif v==focus then amber else green
+        local r=if v.rank>0 or v==focus then 4.5 else 3.2
         local pulse=1-((sweep-math.atan2(x,-y))%tau)/tau
         disk(x,y,r*3.1,c,0.06+0.07*pulse)
         disk(x,y,r*1.8,c,0.22)
@@ -494,5 +493,5 @@ vise.ui.on_hud(function()
         if not success then fault(e) end
     end
 end)
-log("Standalone | starts hidden | F8 | "..#filters.." filters | "..title())
+log("Standalone | neutral focus | starts hidden | F8 | "..#filters.." filters | "..title())
 

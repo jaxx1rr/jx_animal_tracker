@@ -1,6 +1,6 @@
 # JX Animal Tracker
 
-Spent days looking for a Gulf Coast Box Turtle? Select Turtle and listen for the higher-pitched ping.
+Looking for a rare animal? Choose a family and listen for the higher-pitched ping.
 
 JX Animal Tracker puts a 360-degree radar in the top-left corner of your screen. You're at the center, and the top of the radar points where your camera is looking.
 
@@ -8,9 +8,9 @@ JX Animal Tracker puts a 360-degree radar in the top-left corner of your screen.
 
 - **All Animals** shows every nearby animal the game reports, with no sound.
 - **Choose a family** to track its common and rare variants together. Other animals stay visible as tiny, silent dots.
-- **Green** marks ordinary contacts, **yellow** marks turtles, and **orange** marks rare or legendary animals.
+- **Green** marks ordinary contacts, **yellow** marks the highlighted ordinary animal, and **orange** marks rare or legendary animals.
 - When the sweep crosses a match, you hear a short beep. Rare and legendary animals get a higher pitch. Volume stays the same at every distance.
-- The counter shows matches. The readout shows the highlighted animal and its horizontal distance. Rare animals and turtles take priority.
+- The counter shows matches. The readout shows the highlighted animal and its horizontal distance. Brackets mark the nearest rare or legendary match, or the nearest ordinary match if there are no rare or legendary ones.
 
 ## Controls
 
