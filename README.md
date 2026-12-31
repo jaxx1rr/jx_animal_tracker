@@ -1,6 +1,6 @@
 # JX Animal Tracker
 
-Looking for a rare animal? Choose a family and listen for the higher-pitched ping.
+Looking for a Gulf Coast Box Turtle for 7h straight? Select Turtle and listen for the higher-pitched ping.
 
 JX Animal Tracker puts a 360-degree radar in the top-left corner of your screen. You're at the center, and the top of the radar points where your camera is looking.
 
@@ -9,8 +9,10 @@ JX Animal Tracker puts a 360-degree radar in the top-left corner of your screen.
 - **All Animals** shows every nearby animal the game reports, with no sound.
 - **Choose a family** to track its common and rare variants together. Other animals stay visible as tiny, silent dots.
 - **Green** marks ordinary contacts, **yellow** marks the highlighted ordinary animal, and **orange** marks rare or legendary animals.
+- **Red** marks dangerous animals, including all snakes, crocodiles, alligators and caimans. Red takes priority over other colors.
+- Gray Xs mark dead animals. They stay silent and cannot take focus. If a locked animal dies, the lock releases.
 - When the sweep crosses a match, you hear a short beep. Rare and legendary animals get a higher pitch. Volume stays the same at every distance.
-- The counter shows matches. The readout shows the highlighted animal and its horizontal distance. Brackets mark the nearest rare or legendary match, or the nearest ordinary match if there are no rare or legendary ones.
+- The counter shows live matches. The readout shows the highlighted animal and its horizontal distance. Line up the 12 o'clock line with a blip to focus on it. Tiny dots outside your filter cannot take focus.
 
 ## Controls
 
@@ -18,6 +20,7 @@ JX Animal Tracker puts a 360-degree radar in the top-left corner of your screen.
 | --- | --- |
 | F8 | Show or hide the radar (hidden by default) |
 | + / - | Cycle animal families. Hold to scroll faster. |
+| 0 | Lock or unlock the highlighted animal. Changing filters or losing the target clears the lock. |
 
 Choose All Animals or one of 99 animal families. The main keyboard and numpad both work. Your last filter is remembered between sessions.
 
@@ -33,7 +36,7 @@ Choose All Animals or one of 99 animal families. The main keyboard and numpad bo
 
 ## Range and limitations
 
-The radar covers 60 metres horizontally, up to 5 metres above you and 10 metres below. It only shows living animals returned by the game's nearby list. Some animals may be missing or appear as Wildlife. The tracker does not spawn animals or change discovery progress.
+The radar covers 60 metres horizontally, up to 5 metres above you and 10 metres below. Animals already dead when you arrive may not appear. Some animals may be missing or appear as Wildlife. The tracker does not spawn animals or change discovery progress.
 
 ## Uninstall
 

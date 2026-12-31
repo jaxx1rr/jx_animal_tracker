@@ -78,6 +78,7 @@ animal(0x2deb48ec, "crab", "Blue Land Crab")
 animal(0x9d60cdcb, "crab", "Karkinos")
 animal(0x1d0911a5, "crab", "Leonida Stone Crab")
 animal(0x19156725, "crane", "Whooping Crane")
+animal(0x8c58fbc2, "crocodile", "American Crocodile")
 animal(0x3627b478, "crocodile", "American Crocodile")
 animal(0xd54dbad6, "crocodile", "Mutated American Crocodile")
 animal(0x3c1dae67, "crocodile", "Unique Crocodile", true)
@@ -117,6 +118,7 @@ animal(0x5974ddb3, "dog", "Yorkshire Terrier")
 animal(0x404c5502, "dolphin", "Dolphins")
 animal(0x9cdf771f, "dolphin", "Short-Beaked Common Dolphin")
 animal(0x251bb470, "duck", "American Pekin Duck")
+animal(0xe8227060, "duck", "Mosaic Mottled Duck", true)
 animal(0x6d96dc11, "duck", "Mottled Duck")
 animal(0xde6b234d, "duck", "Mutated Mottled Duck")
 animal(0x70032674, "eagle", "Bald Eagle")
@@ -150,6 +152,7 @@ animal(0x4ec70a32, "ibis", "Glossy Ibis")
 animal(0x51a7ec17, "iguana", "Blue Axanthic Iguana", true)
 animal(0x4800420d, "iguana", "Green Iguana")
 animal(0xb3667cdd, "iguana", "Green Iguana")
+animal(0x7f371b8d, "iguana", "Juvenile Green Iguana")
 animal(0x37b83a0a, "jay", "Blue Jay")
 animal(0xc9216f81, "jay", "Scrub Jay")
 animal(0xc8120fbc, "jellyfish", "Moon Jellyfish")
@@ -230,6 +233,8 @@ animal(0x83d91ead, "tiger", "Bengal Tiger")
 animal(0x2d7f701d, "toad", "Cane Toad")
 animal(0x44f307a3, "toad", "Southern Toad")
 animal(0xcf5fb808, "tortoise", "Gopher Tortoise")
+animal(0xe9712689, "turkey", "Leonida Wild Hen")
+animal(0x55734002, "turkey", "Leonida Wild Tom")
 animal(0x2e92cfed, "turkey", "Leonida Wild Turkey")
 animal(0x3161f5be, "turkey", "Leonida Wild White Tom", true)
 animal(0x5587611d, "turtle", "Box Turtle")
@@ -245,6 +250,7 @@ animal(0x0032ec29, "woodpecker", "Red-Cockaded Woodpecker")
 local function log(s) vise.log("JXAT | "..s) end
 local enabled,elapsed,scanIn,angle=false,0,0,0
 local points,focus,background={},nil,{}
+local lockedHandle,zeroDown=nil,false
 local px,py,pz=0,0,0
 local status="Scanning"
 local first=true
@@ -272,10 +278,27 @@ local function keys(dt)
         repeatIn=if direction==dir then 0.12 else 0.48
         current=(current-1+dir)%#filters+1
         scanIn=0
+        lockedHandle=nil
         points,focus,background={},nil,{}
         saveIn=0.25
     end
     direction=dir
+    local pressed=down(0x30) or down(0x60)
+    if pressed and not zeroDown and focus then
+        if lockedHandle then
+            lockedHandle=nil
+            log("Target unlocked")
+        else
+            lockedHandle=focus.handle
+            if focus.name=="Wildlife" then
+                local id=if type(focus.id)=="number" then string.format("0x%08X",focus.id) else "unknown"
+                log(string.format("Target locked | Wildlife | ID %s | model %s | %.1f m",id,tostring(focus.model),focus.d))
+            else
+                log("Target locked | "..focus.name)
+            end
+        end
+    end
+    zeroDown=pressed
 end
 local tau=2*math.pi
 local sweep=0
@@ -308,48 +331,136 @@ end
 local function valid(h)
     return vise.native.handle_valid(h) and N("ENTITY::DOES_ENTITY_EXIST","h->b",h)
 end
-local function scan(p)
-    local list,dim={},{} 
+local dangerousFamilies={crocodile=true,alligator=true,caiman=true,snake=true}
+local function isDangerous(h,id)
+    if dangerousFamilies[family[id]] then return true end
+    local ok,flag=pcall(N,"ENTITY::_GET_IS_DANGEROUS_ANIMAL","h->b",h)
+    return ok and flag==true
+end
+-- Some live discovery IDs differ from the collection IDs. Keep recognized variants.
+local modelIds={}
+local function registerModel(model,id)
+    modelIds[vise.mm3_64("crr_"..model):lower()]=id
+end
+for i=0,2 do
+    registerModel("crocodile_american_m_0"..i,0x3627b478)
+    registerModel("alligator_american_m_0"..i,0xdf411a45)
+end
+registerModel("crocodile_mutated_m_00",0xd54dbad6)
+registerModel("crocodile_legendary_m_00",0x3c1dae67)
+registerModel("caiman_spectacled_m_00",0xd168511d)
+local function resolveId(h,id)
+    if family[id] then return id end
+    local model=N("ENTITY::GET_ENTITY_MODEL","h->u64",h)
+    return (type(model)=="string" and modelIds[model:lower()]) or id, model
+end
+local function nearby(p)
     -- VISE 1.0.2.1 nearby lists use a header followed by 16-byte handles.
     local out=buffer.create(2048)
     N("PED::GET_PED_NEARBY_PEDS","h,buf,i32->",p,out,-1)
     local a=buffer.readu32(out,0)+buffer.readu32(out,4)*4294967296
-    if a==0 then return list end
+    if a==0 then return {} end
     if a<65536 or a>=2^47 then return nil end
     local hdr=vise.memory.read(a,40)
     if not hdr then return nil end
     local n=buffer.readu32(hdr,8)
-    if n==0 then return list end
+    if n==0 then return {} end
     if n>256 or buffer.readu32(hdr,16)~=16 then return nil end
     local data=vise.memory.read(a+40,n*16)
     if not data or buffer.len(data)<n*16 then return nil end
-    local t,t2=buffer.create(32),buffer.create(32)
+    local handles={}
     for i=0,n-1 do
-        local h=buffer.readstring(data,i*16,16)
-        if h~=p and valid(h) and N("ENTITY::GET_IS_ANIMAL","h->b",h) and not N("ENTITY::IS_ENTITY_DEAD","h->b",h) then
+        handles[buffer.readstring(data,i*16,16)]=true
+    end
+    return handles
+end
+-- Some nearby lists drop an animal immediately on death. Recheck previously
+-- seen handles, retaining only valid, in-range bodies, never stale positions.
+local tracked={}
+local function scan(p)
+    local handles=nearby(p)
+    if not handles then return nil end
+    for h in pairs(tracked) do
+        if handles[h]==nil then handles[h]=false end
+    end
+    local list,dim,nextTracked={},{},{}
+    local t,t2=buffer.create(32),buffer.create(32)
+    for h,listed in pairs(handles) do
+        if h~=p and valid(h) and N("ENTITY::GET_IS_ANIMAL","h->b",h) then
+            local dead=N("ENTITY::IS_ENTITY_DEAD","h->b",h)
+            if not listed and not dead then continue end
             local x,y,z=N("ENTITY::GET_ENTITY_COORDS","h,b->v3",h,true)
             local dist=math.sqrt((x-px)^2+(y-py)^2)
             if dist<=RANGE and z>=pz-10 and z<=pz+5 then
-                local id=N("PLAYER::GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY","h,buf,buf->u32",h,t,t2)
+                if dead and h==lockedHandle then lockedHandle=nil end
+                local id=if dead and tracked[h] then tracked[h] else N("PLAYER::GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY","h,buf,buf->u32",h,t,t2)
+                local model
+                id,model=resolveId(h,id)
+                nextTracked[h]=id
+                if dead then
+                    -- Keep the handle so a dropped carcass can reappear.
+                    if dist<=4 and (N("ENTITY::IS_ENTITY_ATTACHED_TO_ENTITY","h,h->b",h,p)
+                        or h==N("PED::_GET_FIRST_ENTITY_PED_IS_CARRYING","h->h",p)
+                        or h==N("ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND","h->h",p)
+                        or h==N("ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND","h->h",p)) then
+                        continue
+                    end
+                    table.insert(dim,{x=x,y=y,dead=true,small=filters[current]~="all" and family[id]~=filters[current]})
+                    continue
+                end
+                local danger=isDangerous(h,id)
                 if filters[current]~="all" and family[id]~=filters[current] then
-                    table.insert(dim,{x=x,y=y})
+                    table.insert(dim,{x=x,y=y,danger=danger,unknown=names[id]==nil})
                     continue
                 end
                 local rank=if special[id] then 1 else 0
-                table.insert(list,{handle=h,x=x,y=y,d=dist,id=id,rank=rank,name=names[id] or "Wildlife"})
+                table.insert(list,{danger=danger,handle=h,x=x,y=y,d=dist,id=id,model=model,rank=rank,name=names[id] or "Wildlife"})
             end
         end
     end
+    tracked=nextTracked
     table.sort(list,function(u,v)
         if u.rank==v.rank then return u.d>v.d end
         return u.rank<v.rank
     end)
     return list,dim
 end
+local function dotRadius(v,selected)
+    return if v.danger or v.rank>0 or selected then 4.5 else 3.2
+end
+
+-- Only matching contacts are in points. The dim background layer cannot take focus.
+local function selectContact()
+    local co,si=math.cos(angle),math.sin(angle)
+    local kept,hit=nil,nil
+    local best=math.huge
+    for _,v in ipairs(points) do
+        if lockedHandle and v.handle==lockedHandle then
+            focus=v
+            return
+        end
+        if focus and v.handle==focus.handle then kept=v end
+        local dx,dy=v.x-px,v.y-py
+        local right=(dx*co+dy*si)*110/RANGE
+        local ahead=(dy*co-dx*si)*110/RANGE
+        local off=math.abs(right)
+        if ahead>0 and off<=dotRadius(v,false) and
+            (off<best or (off==best and hit and v.d<hit.d)) then
+            hit,best=v,off
+        end
+    end
+    lockedHandle=nil
+    focus=hit or kept or points[#points]
+end
+
+-- Some map transitions suspend game ticks while the overlay keeps rendering.
+local lastGameplay=-math.huge
 local function step(dt)
     if vise.input.just_pressed("F8") then
         enabled=not enabled
+        tracked={}
         scanIn=0
+        lockedHandle=nil
         points,focus,background={},nil,{}
         log(if enabled then "on" else "off")
     end
@@ -360,32 +471,42 @@ local function step(dt)
             log("filter "..title().." saved="..tostring(vise.storage.set("animal_filter",filters[current])))
         end
     end
-    if not enabled or not vise.native.available() then return end
+    if not enabled or not vise.native.available() then lastGameplay=-math.huge return end
+    local okPause,paused=pcall(N,"MISC::_GET_PAUSE_STATE_FLAGS","->b")
+    if okPause and paused then
+        lastGameplay=-math.huge
+        return
+    end
+    local now=vise.perf.now_ms()
+    if now-lastGameplay>150 then scanIn=0 end
+    lastGameplay=now
     keys(dt)
     elapsed+=dt
     local p=N("PLAYER::PLAYER_PED_ID","->h")
-    if not valid(p) then points,focus,background={},nil,{} status="Waiting" return end
+    if not valid(p) then tracked={} lockedHandle=nil points,focus,background={},nil,{} status="Waiting" return end
     px,py,pz=N("ENTITY::GET_ENTITY_COORDS","h,b->v3",p,true)
     local _,_,yaw=N("CAMERA::GET_GAMEPLAY_CAM_ROT","i32->v3",2)
     angle=yaw
     scanIn-=dt
-    if scanIn>0 then advance(dt) return end
+    if scanIn>0 then selectContact() advance(dt) return end
     scanIn=0.2
     local result,dim=scan(p)
     background=dim or {}
     local old=focus
     points=result or {}
-    focus=points[#points]
+    selectContact()
     advance(dt)
-    status=if result then "No contacts" else "Scan unavailable"
+    status=if result then (if filters[current]=="all" then "No contacts" else "No contacts (filtered)") else "Scan unavailable"
     if first or (focus and focus.rank>0 and (not old or old.id~=focus.id)) then
         log(string.format("%d contacts | %s | yaw %.2f",#points,if focus then focus.name.." "..math.floor(focus.d).." m" else status,angle))
         first=false
     end
 end
 
+local gray={0.76,0.79,0.78}
 local green={0.57,1,0.52}
 local amber={1,0.78,0.24}
+local red={1,0.10,0.13}
 local rare={1,0.41,0.16}
 local pale={0.86,1,0.80}
 local sin,cos=math.sin,math.cos
@@ -406,6 +527,11 @@ local function hud()
         local tw,th=ui.measure_text(s)
         ui.draw_text(math.floor(cx+x*k-(if right then tw else 0)),math.floor(cy+y*k-th/2),s,c[1],c[2],c[3],1)
     end
+    local function question(x,y,c,dim)
+        local tw,th=ui.measure_text("?")
+        disk(x,y,math.max(5,th*0.49/k),{0.01,0.055,0.035},0.95)
+        ui.draw_text(math.floor(cx+x*k-tw/2),math.floor(cy+y*k-th/2),"?",c[1],c[2],c[3],if dim then 0.65 else 1)
+    end
     local function ring(r,count,fraction,c,opacity,width,offset)
         local delta=tau/count
         for i=0,count-1 do
@@ -417,7 +543,11 @@ local function hud()
     rect(-135,-151,270,321,{0.01,0.045,0.033},0.88,14)
     rect(-122,-138,3,11,green,1,1)
     label(-112,-133,"-  "..title().."  +",pale)
-    label(122,-133,string.format("%02d   /   %d m",#points,RANGE),green,true)
+    if lockedHandle then
+        label(122,-133,"LOCKED",amber,true)
+    else
+        label(122,-133,string.format("%02d   /   %d m",#points,RANGE),green,true)
+    end
     disk(0,0,117,green,0.11)
     disk(0,0,114,green,0.68)
     disk(0,0,112,{0.015,0.105,0.058},1)
@@ -443,19 +573,39 @@ local function hud()
     -- Background dots never enter the sweep audio or target selection lists.
     for _,v in ipairs(background) do
         local dx,dy=v.x-px,v.y-py
-        disk((dx*co+dy*si)*110/RANGE,(dx*si-dy*co)*110/RANGE,1.55,green,0.56)
+        local x,y=(dx*co+dy*si)*110/RANGE,(dx*si-dy*co)*110/RANGE
+        if v.dead then
+            -- Keep the X clear of the player arrow at arm's length.
+            local radius=math.sqrt(x*x+y*y)
+            if radius<12 then
+                if radius<0.001 then x,y=0,-12 else x,y=x*12/radius,y*12/radius end
+            end
+            local r=if v.small then 2.2 else 3.8
+            local alpha=if v.small then 0.60 else 1
+            local width=if v.small then 1.3 else 2
+            line(x-r,y-r,x+r,y+r,gray,alpha,width)
+            line(x-r,y+r,x+r,y-r,gray,alpha,width)
+        elseif v.unknown then
+            question(x,y,if v.danger then red else green,true)
+        else
+            disk(x,y,1.55,if v.danger then red else green,if v.danger then 0.85 else 0.56)
+        end
     end
     local highlight=green
     for _,v in ipairs(points) do
         local dx,dy=v.x-px,v.y-py
         local x,y=(dx*co+dy*si)*110/RANGE,(dx*si-dy*co)*110/RANGE
-        local c=if v.rank>0 then rare elseif v==focus then amber else green
-        local r=if v.rank>0 or v==focus then 4.5 else 3.2
+        local c=if v.danger then red elseif v.rank>0 then rare elseif v==focus then amber else green
+        local r=dotRadius(v,v==focus)
         local pulse=1-((sweep-math.atan2(x,-y))%tau)/tau
         disk(x,y,r*3.1,c,0.06+0.07*pulse)
         disk(x,y,r*1.8,c,0.22)
-        disk(x,y,r,c,0.85+0.15*pulse)
-        disk(x,y,1.4,pale,0.95)
+        if v.name=="Wildlife" then
+            question(x,y,c,false)
+        else
+            disk(x,y,r,c,0.85+0.15*pulse)
+            disk(x,y,1.4,pale,0.95)
+        end
         if v==focus then
             highlight=c
             for j=0,3 do
@@ -488,10 +638,10 @@ vise.on_tick(function(dt)
     if not success then fault(e) end
 end)
 vise.ui.on_hud(function()
-    if enabled then
+    if enabled and vise.perf.now_ms()-lastGameplay<=150 then
         local success,e=pcall(hud)
         if not success then fault(e) end
     end
 end)
-log("Standalone | neutral focus | starts hidden | F8 | "..#filters.." filters | "..title())
+log("v1.0.11 | pause-aware | starts hidden | F8 | "..#filters.." filters | "..title())
 
