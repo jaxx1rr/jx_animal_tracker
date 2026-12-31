@@ -7,10 +7,11 @@ JX Animal Tracker puts a 360-degree radar in the top-left corner of your screen.
 ## How to read the radar
 
 - **All Animals** shows every nearby animal the game reports, with no sound.
-- **Choose a family** to track its common and rare variants together. Other animals stay visible as tiny, silent dots.
+- **Choose a family** to track its common and rare variants together. Other animals stay visible and silent.
 - **Green** marks ordinary contacts, **yellow** marks the highlighted ordinary animal, and **orange** marks rare or legendary animals.
 - **Red** marks dangerous animals, including all snakes, crocodiles, alligators and caimans. Red takes priority over other colors.
-- Gray Xs mark dead animals. They stay silent and cannot take focus. If a locked animal dies, the lock releases.
+- A question mark (?) marks unidentified wildlife. Lock onto it to record its ID and model in vise.log.
+- Gray Xs mark dead animals. The X disappears while you carry the animal. They stay silent and cannot take focus. If a locked animal dies, the lock releases.
 - When the sweep crosses a match, you hear a short beep. Rare and legendary animals get a higher pitch. Volume stays the same at every distance.
 - The counter shows live matches. The readout shows the highlighted animal and its horizontal distance. Line up the 12 o'clock line with a blip to focus on it. Tiny dots outside your filter cannot take focus.
 
